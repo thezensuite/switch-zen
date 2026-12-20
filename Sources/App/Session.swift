@@ -426,6 +426,16 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         panel.setFrame(layout.centered(in: displayFrame), display: false)
         panel.contentView = host
         panel.invalidateShadow()
+        guard !deck.held else { return }
+        // The button that started search can still be tracking a Command-click.
+        // Install the editor now, then check it again when AppKit finishes the click.
+        SearchEditing.focus(in: panel, host: host)
+        DispatchQueue.main.async { [weak self, weak host] in
+            guard let self, let host, self.panel.isVisible, !self.deck.held,
+                  self.panel.contentView === host else { return }
+            if !self.panel.isKeyWindow { self.panel.makeKey() }
+            SearchEditing.focus(in: self.panel, host: host)
+        }
     }
 
     func stopHolding() {

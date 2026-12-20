@@ -8,6 +8,33 @@ import ZenSystem
 @testable import SwitchZenModule
 
 final class ShortcutTests: XCTestCase {
+    @MainActor func testLeavingHeldModeAcceptsTheFirstCharacterWithoutAnotherClick() throws {
+        _ = NSApplication.shared
+        let services = ZenServices(previewLogin: .off, trusted: true, updates: .unavailable)
+        let owner = Controller(preview: services)
+        defer { owner.dismiss() }
+        owner.deck.trusted = true
+        owner.deck.commandHeld = true
+        owner.deck.held = true
+        owner.deck.displayFrame = CGRect(x: 0, y: 0, width: 1280, height: 800)
+        owner.stopHolding()
+        let host = try XCTUnwrap(owner.panel.contentView)
+        let editor = try XCTUnwrap(owner.panel.firstResponder as? NSTextView)
+        XCTAssertTrue(editor.isFieldEditor)
+        editor.insertText("z", replacementRange: editor.selectedRange())
+        XCTAssertEqual(owner.deck.query, "z")
+        SearchEditing.focus(in: owner.panel, host: host)
+        XCTAssertEqual(editor.selectedRange(), NSRange(location: 1, length: 0))
+        editor.insertText("t", replacementRange: editor.selectedRange())
+        XCTAssertEqual(owner.deck.query, "zt")
+
+        // Finishing an earlier click must never refocus a replaced or dismissed palette.
+        owner.dismiss()
+        SearchEditing.focus(in: owner.panel, host: host)
+        XCTAssertFalse(owner.panel.firstResponder === editor)
+        XCTAssertNil(owner.panel.contentView)
+    }
+
     @MainActor func testSearchSelectAllUsesOnlyTheFocusedEditor() throws {
         _ = NSApplication.shared
         let panel = ZenPanel()

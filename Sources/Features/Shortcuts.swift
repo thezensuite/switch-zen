@@ -144,6 +144,18 @@ enum ShortcutSlot: String, CaseIterable {
 // Only target its own field editor. Held switcher letters belong to the deck.
 @MainActor
 enum SearchEditing {
+    static func focus(in panel: NSPanel, host: NSView) {
+        guard panel.contentView === host else { return }
+        func searchField(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable { return field }
+            return view.subviews.lazy.compactMap(searchField).first
+        }
+        host.layoutSubtreeIfNeeded()
+        guard let field = searchField(in: host), field.window === panel,
+              field.currentEditor() == nil else { return }
+        panel.makeFirstResponder(field)
+    }
+
     static func handle(_ event: NSEvent, in panel: NSPanel, held: Bool) -> Bool {
         guard !held, event.type == .keyDown, let editor = panel.firstResponder as? NSTextView,
               editor.isFieldEditor, editor.window === panel else { return false }
