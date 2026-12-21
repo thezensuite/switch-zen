@@ -81,3 +81,9 @@ An existing plugin is a no-op. A changed SDK requires a new reviewed pin.
 
 Use the SwitchZen identity for the catalog, signature and API 1 plugin. Keep the
 SDK and registry in sync on the new repository slug before dispatching the plugin.
+
+Run `plugin.yml` with `operation=rehearse` and the successful standalone
+`standalone_run` on the same protected main commit to sign and test the
+universal module without publication. The reserved `0.0.0` test build never
+attaches to a release. Manual recovery for a public release requires
+`operation=attach` after checking the existing release and plugin runs.
