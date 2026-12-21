@@ -65,25 +65,33 @@ Use `thezensuite/switch-zen`, `SwitchZen` and `com.thezensuite.SwitchZen` for th
 assets and bundle. Preserve the original Keychain account for the existing Sparkle key.
 Confirm the app check selects `./build.sh dev` and verifies both arm64 and x86_64.
 
-## Optional Zen Suite plugin
-
-After the standalone workflow finishes, the separate **Zen Suite plugin** workflow
-checks for a successful publication on main. It builds the exact released commit
-using an immutable Zen Suite SDK revision, signs and notarizes the module in
-this repository's release environment, then verifies it on a clean Mac before
-adding one universal API 1 dylib to the same release. The standalone job does not
-wait for this workflow. The plugin has no Sparkle key and cannot replace an
-existing asset. A failure leaves standalone downloads and updates untouched.
-
-For an initial backfill or retry, dispatch **Zen Suite plugin** on main. It
-selects only the latest published stable release. Confirm its tag and SHA first.
-An existing plugin is a no-op. A changed SDK requires a new reviewed pin.
 
 Use the SwitchZen identity for the catalog, signature and API 1 plugin. Keep the
 SDK and registry in sync on the new repository slug before dispatching the plugin.
 
-Run `plugin.yml` with `operation=rehearse` and the successful standalone
-`standalone_run` on the same protected main commit to sign and test the
-universal module without publication. The reserved `0.0.0` test build never
-attaches to a release. Manual recovery for a public release requires
-`operation=attach` after checking the existing release and plugin runs.
+## Parallel Zen Suite plugin
+
+On the first standalone rehearsal attempt, the optional `plugin-plan` job
+exports the protected commit, previous tag and exact version from the app
+planner. A separate **Zen Suite plugin** run reads only the marker name.
+It builds, signs and notarizes the module independently. Two clean Macs
+load the signed file on Intel and Apple silicon. No app job waits for it.
+
+Plugin runs queue in one group. If the plugin finishes first, the
+publication event selects its artifact by commit, version, producer run,
+attempt, artifact ID and SHA-256. If publication finishes first, the
+producer checks the live tag again after both load checks. In either order
+the pinned SDK rechecks the stable release and bytes before upload. The
+registry receives a notification only after a successful attachment.
+
+If either workflow fails, inspect the app, plugin jobs, Apple submissions
+and release assets before recovery. Never rerun signing to retry an upload.
+On protected main, dispatch `plugin.yml` with `operation=attach` to reuse
+verified bytes or explicitly backfill the latest stable release when no
+usable artifact remains. Check for a pending producer first. An existing
+asset is never replaced. Candidates expire after seven days.
+
+For a separate nonpublishing test, use `operation=rehearse` and a successful
+`standalone_run` on this protected commit. The reserved version `0.0.0` is
+excluded from publication. Keep `ci/plugin_parallel.py` identical to the
+reviewed Zen Suite `Tools/Plugins/parallel.py` when updating the SDK.
