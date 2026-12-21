@@ -56,7 +56,7 @@ class DeliveryTests(unittest.TestCase):
             self.assertIn(f"github.repository == '{r.REPO}'", (workflows / file).read_text())
         registry = (workflows / "registry.yml").read_text()
         self.assertIn(f'repo = "{r.REPO}"', registry)
-        self.assertIn(f'[endpoint, "{r.REPO.split("/")[-1]}",', registry)
+        self.assertIn(f'[endpoint, "universal", "{r.REPO.split("/")[-1]}",', registry)
         self.assertIn(f'asset = "{r.ASSET_PREFIX}-" + tag[1:] + "-plugin-v1-arm64.dylib"', registry)
 
     def test_only_explicit_dispatch_can_publish(self):
