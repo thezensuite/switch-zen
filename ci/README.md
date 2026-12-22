@@ -13,7 +13,7 @@ for the current main commit. Never rerun signing to repair a website delay.
 2. Use an environment named `release` with only the branch `main` permitted. Do not add a tag pattern. Keep default workflow permissions read-only. Leave the repository variable `ZEN_AUTO_RELEASE` unset during setup.
 3. Review the pinned release workflow and Apple signing action. Grant this repository access to the selected-repository organization secret `ZEN_APPLE_ENVELOPE_V1`. Enroll the existing Apple identity on the trusted signing Mac. Keep `ZEN_APPLE_RELEASE_KEY_V1` and this product's original `SPARKLE_PRIVATE_KEY` in the main-only `release` environment. Never put private values in Git, logs, a chat or a shell argument.
 
-The standalone workflow explicitly forwards all three secret names to the reusable workflow. Its signing job resolves both private keys from the protected environment in separate steps. The plugin job uses the same Apple action from the pinned SDK directory. Only the standalone update step receives Sparkle credentials.
+The standalone workflow explicitly forwards all three secret names to the reusable workflow. Its signing job resolves both private keys from the protected environment in separate steps. Manual plugin backfill uses the same Apple action from the pinned SDK directory. Only the standalone update step receives Sparkle credentials.
 
 Keep the existing Apple fields until a nonpublishing rehearsal of the migrated main commit passes signing, notarization, stapling, Gatekeeper and update verification. Both signers require the shared identity and cannot fall back to the individual Apple fields.
 
@@ -65,25 +65,54 @@ Use `thezensuite/switch-zen`, `SwitchZen` and `com.thezensuite.SwitchZen` for th
 assets and bundle. Preserve the original Keychain account for the existing Sparkle key.
 Confirm the app check selects `./build.sh dev` and verifies both arm64 and x86_64.
 
-## Optional Zen Suite plugin
-
-After the standalone workflow finishes, the separate **Zen Suite plugin** workflow
-checks for a successful publication on main. It builds the exact released commit
-using an immutable Zen Suite SDK revision, signs and notarizes the module in
-this repository's release environment, then verifies it on a clean Mac before
-adding one universal API 1 dylib to the same release. The standalone job does not
-wait for this workflow. The plugin has no Sparkle key and cannot replace an
-existing asset. A failure leaves standalone downloads and updates untouched.
-
-For an initial backfill or retry, dispatch **Zen Suite plugin** on main. It
-selects only the latest published stable release. Confirm its tag and SHA first.
-An existing plugin is a no-op. A changed SDK requires a new reviewed pin.
 
 Use the SwitchZen identity for the catalog, signature and API 1 plugin. Keep the
 SDK and registry in sync on the new repository slug before dispatching the plugin.
 
-Run `plugin.yml` with `operation=rehearse` and the successful standalone
-`standalone_run` on the same protected main commit to sign and test the
-universal module without publication. The reserved `0.0.0` test build never
-attaches to a release. Manual recovery for a public release requires
-`operation=attach` after checking the existing release and plugin runs.
+## Four-Mac utility delivery
+
+The normal path reuses all five PR checks only for a matching Git tree on
+protected main. Missing or stale evidence triggers the full test matrix.
+These checks are separate from the four delivery jobs.
+
+1. One Mac builds the app and API 1 plugin concurrently in separate directories
+   from the same commit and planned version. It fetches the pinned public SDK
+   without credentials. One candidate archive carries both files.
+2. A fresh Mac verifies the archive, removes the module from the disk image
+   input and opens the release keychain once. Apple submissions can overlap.
+   Only the standalone update step receives Sparkle credentials. The verified
+   manifest covers the app files and any accepted module. App promotion checks
+   the entire manifest but uploads only the original standalone files.
+3. After rehearsal, a read-only Linux job checks the manifest and stages the
+   signed module by artifact ID. Two independent Macs load those exact bytes
+   with a clean host, one on Apple silicon and one on Intel. Neither receives
+   release credentials. The app can be promoted while these checks run.
+
+Plugin build or notarization failure leaves an app-only candidate. An invalid
+archive or changed manifest stops promotion. The shared jobs wait for both
+tasks, so a slow submission can delay a rehearsal. A runner failure affects
+both tasks on that runner. Repeated rehearsals of the same SHA skip automatic
+plugin submission. Inspect the original run before recovery.
+
+Plugin runs queue in one group. If the plugin finishes first, the
+publication event selects its artifact by commit, version, producer run,
+attempt, artifact ID and SHA-256. If publication finishes first, the
+producer checks the live tag again after both load checks. In either order
+the pinned SDK rechecks the stable release and bytes before upload. The
+registry receives a notification only after a successful attachment.
+
+If either workflow fails, inspect the app, plugin jobs, Apple submissions
+and release assets before recovery. Never rerun signing to retry an upload.
+On protected main, dispatch `plugin.yml` with `operation=attach` to reuse
+verified bytes or explicitly backfill the latest stable release when no
+usable artifact remains. Check for a pending producer first. An existing
+asset is never replaced. Candidates expire after seven days.
+
+For a separate nonpublishing test, use `operation=rehearse` and a successful
+`standalone_run` on this protected commit. The reserved version `0.0.0` is
+excluded from publication.
+
+Keep `ci/paired.py`, `ci/sign-plugin.sh` and `ci/plugin_parallel.py` identical
+to `paired.py`, `sign-plugin.sh` and `parallel.py` in Zen Suite's
+`Tools/Plugins/`. Update the SDK revision in both workflows and in
+`ci/paired.py` together.
