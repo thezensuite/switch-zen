@@ -62,6 +62,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     var lastScan = Date.distantPast
 
     func start() {
+        if !services.isPreview { SuiteAction.start() }
         active = true
         panel.acceptsMouseMovedEvents = true
         panel.delegate = self
@@ -256,6 +257,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     }
 
     func stop() async {
+        SuiteAction.stop()
         active = false
         focusGeneration &+= 1
         refreshTimer?.invalidate()
@@ -484,7 +486,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         guard let target else { return }
         focusGeneration &+= 1
         let token = focusGeneration
-        let observe = active && !standalone && !services.isPreview && SuiteAction.requested
+        let observe = active && !services.isPreview && SuiteAction.requested
             && target.isFocusedTarget() == false
         target.focus()
         guard observe else { return }
