@@ -55,6 +55,18 @@ struct Entry: SwitchTarget {
         return live
     }
 
+    func isFocusedTarget() -> Bool? {
+        guard !app.isTerminated, let front = NSWorkspace.shared.frontmostApplication,
+              front != .current else { return nil }
+        guard front.processIdentifier == pid else { return false }
+        guard let window else { return true }
+        guard ZenPermissions.live.isTrusted else { return nil }
+        let root = AXUIElementCreateApplication(pid)
+        ZenAX.setTimeout(0.04, on: root)
+        guard let focused = ZenAX.element(root, kAXFocusedWindowAttribute) else { return nil }
+        return CFEqual(window, focused)
+    }
+
     func focus() {
         guard !app.isTerminated else { NSSound.beep(); return }
         app.unhide()

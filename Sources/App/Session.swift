@@ -16,6 +16,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
     private var handler: ZenHotKeyHandler?
     private var letterKeys = [UInt32: (key: ZenShortcut, letter: String)]()
     private var active = false
+    private var focusGeneration = 0
     private var standalone: Bool { environment?.standalone ?? true }
     var smoke: Bool { standalone && CommandLine.arguments.contains("--smoke") }
 
@@ -256,6 +257,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
 
     func stop() async {
         active = false
+        focusGeneration &+= 1
         refreshTimer?.invalidate()
         refreshTimer = nil
         NSWorkspace.shared.notificationCenter.removeObserver(self)
@@ -362,6 +364,7 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
 
     func show(held: Bool, backwards: Bool = false, currentOnly: Bool = false,
               modifier: NSEvent.ModifierFlags = .option, alternate: Bool = false) {
+        focusGeneration &+= 1
         let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let requested = context
         pendingSelection = nil
@@ -478,6 +481,16 @@ final class Controller: NSObject, ZenSession, NSWindowDelegate {
         let target = filters.focusTarget(entry, siblings: siblings, query: query, trusted: trusted) {
             $0.checkedForFocus(filters: filters, query: query, visible: visible)
         }
-        target?.focus()
+        guard let target else { return }
+        focusGeneration &+= 1
+        let token = focusGeneration
+        let observe = active && !standalone && !services.isPreview && SuiteAction.requested
+            && target.isFocusedTarget() == false
+        target.focus()
+        guard observe else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            guard let self, self.active, self.focusGeneration == token, !self.panel.isVisible else { return }
+            SuiteAction.completed(target.isFocusedTarget() == true)
+        }
     }
 }
